@@ -4,7 +4,10 @@
       "user": {
         "title": "Connect Spiroflex ecoVENT Simple",
         "description": "Enter the address of the local ventclear API.",
-        "data": {"host": "Host", "port": "Port"},
+        "data": {
+          "host": "Host",
+          "port": "Port"
+        },
         "data_description": {
           "host": "IP address or hostname of the server running ventclear.",
           "port": "HTTP port exposed by ventclear. The default is 8088."
@@ -13,7 +16,10 @@
       "reconfigure": {
         "title": "Change Spiroflex connection",
         "description": "Enter the new address for the same ventilation unit (for example, the Home Assistant app). Existing devices, entities and automations are preserved. The connection is tested before saving.",
-        "data": {"host": "Host", "port": "Port"},
+        "data": {
+          "host": "Host",
+          "port": "Port"
+        },
         "data_description": {
           "host": "New IP address or hostname, without http:// or a port.",
           "port": "REST API port. The default is 8088."
@@ -29,6 +35,42 @@
     "abort": {
       "already_configured": "This Spiroflex API is already configured.",
       "reconfigure_successful": "Spiroflex connection updated. Existing device and entities preserved."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "state": {
+          "none": "No status",
+          "off": "Unit off",
+          "stopped": "Unit stopped",
+          "normal": "Normal operation",
+          "heating": "Heating",
+          "cooling": "Cooling",
+          "exchanger_drainage": "Exchanger drainage",
+          "heat_exchanger_cleaning": "Exchanger cleaning",
+          "alarm_ventilation": "Alarm system airing",
+          "heater_cooling": "Heater cooling",
+          "filter_test": "Filter clogging test",
+          "boost": "BOOST",
+          "defrost": "Defrosting",
+          "start_delay": "Start delay",
+          "heat_recovery": "Heat recovery",
+          "cool_recovery": "Cold recovery",
+          "service_stop": "Service stop",
+          "anti_freeze": "Anti-freeze",
+          "unknown": "Unknown"
+        }
+      },
+      "heating_cooling_mode": {
+        "state": {
+          "auto": "Automatic",
+          "heater_blocked": "Heater blocked",
+          "cooler_blocked": "Cooler blocked",
+          "heater_cooler_blocked": "Heater and cooler blocked",
+          "unknown": "Unknown"
+        }
+      }
     }
   }
 }

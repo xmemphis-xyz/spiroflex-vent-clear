@@ -34,6 +34,35 @@ type VentStatus struct {
 	Boost1Remaining     *int    `json:"boost_1_remaining"`
 	Boost2Remaining     *int    `json:"boost_2_remaining"`
 	FireplaceRemaining  *int    `json:"fireplace_remaining"`
+
+	// Fields below are optional: they are null when the controller does not
+	// report the parameter.
+	UnitStatus                string   `json:"unit_status"`
+	AntiFreeze                *bool    `json:"anti_freeze"`
+	HeatingCoolingMode        string   `json:"heating_cooling_mode"`
+	ComfortTemperature        *float64 `json:"comfort_temperature"`
+	AfterExchangerTemperature *float64 `json:"after_exchanger_temperature"`
+	SupplyFilterDays          *float64 `json:"supply_filter_days"`
+	ExtractFilterDays         *float64 `json:"extract_filter_days"`
+	SupplyFanRPM              *float64 `json:"supply_fan_rpm"`
+	ExtractFanRPM             *float64 `json:"extract_fan_rpm"`
+	DeviceWorkDays            *float64 `json:"device_work_days"`
+	DaysToService             *float64 `json:"days_to_service"`
+}
+
+// Optional parameters read together with the status. Their meaning comes from
+// the vendor's evoNET device profile (ecoVENT Simple S001.02).
+var optionalStatusParameters = []string{
+	"u78",   // bit 0: exchanger anti-freeze active
+	"u82",   // heater/cooler mode bitmask
+	"u6337", // current comfort temperature
+	"u6206", // temperature after exchanger
+	"u6936", // supply filter work days
+	"u6937", // extract filter work days
+	"u7394", // supply fan RPM
+	"u7396", // extract fan RPM
+	"u6800", // device work days
+	"u6798", // days to service (-1: disabled)
 }
 
 func (ws *WebServer) apiVentStatus(w http.ResponseWriter, r *http.Request) {
@@ -46,7 +75,7 @@ func (ws *WebServer) apiVentStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	defer session.Disconnect()
 
-	values, err := session.GetValues(ctx, componentID, []string{
+	values, err := session.GetValues(ctx, componentID, append([]string{
 		"u7074",
 		"u81",
 		"u6630",
@@ -67,7 +96,7 @@ func (ws *WebServer) apiVentStatus(w http.ResponseWriter, r *http.Request) {
 		"u7427",
 		"u7428",
 		"u7429",
-	})
+	}, optionalStatusParameters...))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
@@ -177,6 +206,31 @@ func buildVentStatus(parameters map[string][]float64) (VentStatus, error) {
 	if statusValue, err := requiredParameter(parameters, "u7151"); err == nil {
 		status.Status = statusName(int(statusValue))
 	}
+	status.UnitStatus = status.Status
+
+	// The vendor app shows "Antyzamarzanie" instead of u7151 while bit 0 of
+	// u78 (exchanger anti-freeze) is set.
+	if v := optionalParameter(parameters, "u78"); v != nil {
+		active := uint64(*v)&1 != 0
+		status.AntiFreeze = &active
+		if active {
+			status.Status = "anti_freeze"
+		}
+	}
+	status.HeatingCoolingMode = "unknown"
+	if v := optionalParameter(parameters, "u82"); v != nil {
+		status.HeatingCoolingMode = heatingCoolingModeName(uint64(*v))
+	}
+	status.ComfortTemperature = optionalParameter(parameters, "u6337")
+	status.AfterExchangerTemperature = optionalParameter(parameters, "u6206")
+	status.SupplyFilterDays = optionalParameter(parameters, "u6936")
+	status.ExtractFilterDays = optionalParameter(parameters, "u6937")
+	status.SupplyFanRPM = optionalParameter(parameters, "u7394")
+	status.ExtractFanRPM = optionalParameter(parameters, "u7396")
+	status.DeviceWorkDays = optionalParameter(parameters, "u6800")
+	if v := optionalParameter(parameters, "u6798"); v != nil && *v >= 0 {
+		status.DaysToService = v
+	}
 
 	switch int(levelValue) {
 	case 3, 4, 5:
@@ -188,6 +242,7 @@ func buildVentStatus(parameters map[string][]float64) (VentStatus, error) {
 
 	if !status.Power {
 		status.Status = "off"
+		status.UnitStatus = "off"
 	}
 
 	status.SupplyTemperature, err = requiredParameter(parameters, "u6205")
@@ -251,16 +306,21 @@ func buildVentStatus(parameters map[string][]float64) (VentStatus, error) {
 	}
 	status.Alarm = alarm != 0
 
-
 	mask, err := requiredParameter(parameters, "u6639")
-	if err != nil { return VentStatus{}, err }
+	if err != nil {
+		return VentStatus{}, err
+	}
 	status.Boost1Active = int(mask)&64 != 0
 	status.Boost2Active = int(mask)&128 != 0
 	status.FireplaceActive = int(mask)&256 != 0
 	remaining1, err := requiredParameter(parameters, "u7427")
-	if err != nil { return VentStatus{}, err }
+	if err != nil {
+		return VentStatus{}, err
+	}
 	remaining2, err := requiredParameter(parameters, "u7428")
-	if err != nil { return VentStatus{}, err }
+	if err != nil {
+		return VentStatus{}, err
+	}
 	if status.Boost1Active && remaining1 >= 0 {
 		minutes := int(remaining1)
 		status.Boost1Remaining = &minutes
@@ -270,12 +330,40 @@ func buildVentStatus(parameters map[string][]float64) (VentStatus, error) {
 		status.Boost2Remaining = &minutes
 	}
 	remaining3, err := requiredParameter(parameters, "u7429")
-	if err != nil { return VentStatus{}, err }
+	if err != nil {
+		return VentStatus{}, err
+	}
 	if status.FireplaceActive && remaining3 >= 0 {
 		minutes := int(remaining3)
 		status.FireplaceRemaining = &minutes
 	}
 	return status, nil
+}
+
+func optionalParameter(parameters map[string][]float64, name string) *float64 {
+	values, ok := parameters[name]
+	if !ok || len(values) == 0 {
+		return nil
+	}
+	v := values[0]
+	return &v
+}
+
+// heatingCoolingModeName decodes u82 using the bit conditions of the vendor
+// profile ("Tryb pracy" in "Aktualny stan pracy").
+func heatingCoolingModeName(v uint64) string {
+	switch {
+	case v&4 != 0 && v&8 == 0:
+		return "auto"
+	case v&8 != 0 && v&7 == 0:
+		return "heater_cooler_blocked"
+	case v&2 != 0 && v&13 == 0:
+		return "cooler_blocked"
+	case v&1 != 0 && v&14 == 0:
+		return "heater_blocked"
+	default:
+		return "unknown"
+	}
 }
 
 func requiredParameter(parameters map[string][]float64, name string) (float64, error) {
@@ -297,6 +385,13 @@ func modeName(value int) string {
 	}
 }
 
+// statusName maps u7151 to a code. Labels from the vendor's evoNET profile:
+// 0 Brak statusu, 1 Centrala wyłączona, 2 Centrala w postoju, 3 Zwykła praca,
+// 4 Praca grzanie, 5 Praca chłodzenie, 6 Odwadnianie wymiennika,
+// 7 Czyszczenie wymiennika, 8 Przewietrzanie w centrali alarmowej,
+// 9 Chłodzenie nagrzewnicy, 10 Test zabrudzenia filtrów, 11 Tryb BOOST,
+// 12 Rozmrażanie, 13 Opóźnienie startu, 14 Odzysk ciepła, 15 Odzysk zimna,
+// 16 Zatrzymanie serwisowe.
 func statusName(value int) string {
 	switch value {
 	case 0:
@@ -312,7 +407,7 @@ func statusName(value int) string {
 	case 5:
 		return "cooling"
 	case 6:
-		return "dehumidifying"
+		return "exchanger_drainage"
 	case 7:
 		return "heat_exchanger_cleaning"
 	case 8:
@@ -324,7 +419,7 @@ func statusName(value int) string {
 	case 11:
 		return "boost"
 	case 12:
-		return "9600"
+		return "defrost"
 	case 13:
 		return "start_delay"
 	case 14:

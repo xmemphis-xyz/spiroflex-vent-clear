@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.11
+
+- **Stan pracy** now matches the official app. While the exchanger anti-freeze is active (bit 0 of `u78`), it shows **Antyzamarzanie** (`anti_freeze`) instead of the `u7151` value.
+- Operating state labels verified against the vendor's evoNET device profile:
+  - `heat_recovery` (14) was correct;
+  - fixed 12, now `defrost` (Rozmrażanie) instead of `9600`;
+  - fixed 6, now `exchanger_drainage` (Odwadnianie wymiennika) instead of `dehumidifying`.
+- The HA status sensor is now an enum with Polish and English state names. A new disabled-by-default sensor shows the raw `u7151` state.
+- New entities:
+  - Antyzamarzanie (binary);
+  - Temperatura komfortu;
+  - Tryb pracy nagrzewnicy i chłodnicy (automatic / blocked);
+  - Dni pracy filtra nawiewu and Dni pracy filtra wywiewu;
+  - Obroty wentylatora nawiewu and Obroty wentylatora wywiewu (RPM);
+  - disabled by default: Temperatura za wymiennikiem, Dni pracy urządzenia, Dni do przeglądu.
+- New parameters are optional: if a controller does not report them, the entities stay unavailable, and the rest of the status still works.
+- Added `docs/evonet-parameters.md` with the parameter meanings taken from the vendor profile.
+- Requires Home Assistant app 0.1.11 or newer for the new values.
+
 ## 0.1.9
 
 - Fixed HTTP 502 `GET_VALUES target failed, status code: 1` from `/api/vent/status` on controllers that return `"err"` for `u7151` (operating status).
