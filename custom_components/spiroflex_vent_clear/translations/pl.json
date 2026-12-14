@@ -1,0 +1,38 @@
+{
+  "entity": {
+    "sensor": {
+      "status": {
+        "state": {
+          "none": "Brak statusu",
+          "off": "Centrala wyłączona",
+          "stopped": "Centrala w postoju",
+          "normal": "Zwykła praca",
+          "heating": "Praca grzanie",
+          "cooling": "Praca chłodzenie",
+          "exchanger_drainage": "Odwadnianie wymiennika",
+          "heat_exchanger_cleaning": "Czyszczenie wymiennika",
+          "alarm_ventilation": "Przewietrzanie (centrala alarmowa)",
+          "heater_cooling": "Chłodzenie nagrzewnicy",
+          "filter_test": "Test zabrudzenia filtrów",
+          "boost": "Tryb BOOST",
+          "defrost": "Rozmrażanie",
+          "start_delay": "Opóźnienie startu",
+          "heat_recovery": "Odzysk ciepła",
+          "cool_recovery": "Odzysk zimna",
+          "service_stop": "Zatrzymanie serwisowe",
+          "anti_freeze": "Antyzamarzanie",
+          "unknown": "Nieznany"
+        }
+      },
+      "heating_cooling_mode": {
+        "state": {
+          "auto": "Tryb automatyczny",
+          "heater_blocked": "Blokada nagrzewnicy",
+          "cooler_blocked": "Blokada chłodnicy",
+          "heater_cooler_blocked": "Blokada nagrzewnicy i chłodnicy",
+          "unknown": "Nieznany"
+        }
+      }
+    }
+  }
+}

@@ -18,7 +18,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up Spiroflex binary sensors."""
-    async_add_entities([SpiroflexAlarmSensor(entry.runtime_data), SpiroflexBoostSensor(entry.runtime_data, 1), SpiroflexBoostSensor(entry.runtime_data, 2), SpiroflexFireplaceSensor(entry.runtime_data)])
+    async_add_entities([SpiroflexAlarmSensor(entry.runtime_data), SpiroflexBoostSensor(entry.runtime_data, 1), SpiroflexBoostSensor(entry.runtime_data, 2), SpiroflexFireplaceSensor(entry.runtime_data), SpiroflexAntiFreezeSensor(entry.runtime_data)])
 
 
 class SpiroflexAlarmSensor(SpiroflexEntity, BinarySensorEntity):
@@ -60,3 +60,21 @@ class SpiroflexFireplaceSensor(SpiroflexEntity, BinarySensorEntity):
     def is_on(self) -> bool | None:
         value = self.coordinator.data.get("fireplace_active")
         return value if isinstance(value, bool) else None
+
+
+class SpiroflexAntiFreezeSensor(SpiroflexEntity, BinarySensorEntity):
+    """Exchanger anti-freeze mechanism (bit 0 of u78)."""
+
+    _attr_name = "Antyzamarzanie"
+    _attr_icon = "mdi:snowflake-melt"
+    _attr_device_class = BinarySensorDeviceClass.RUNNING
+    _attr_unique_id = f"{DOMAIN}_anti_freeze"
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.data.get("anti_freeze") is not None
+
+    @property
+    def is_on(self) -> bool | None:
+        value = self.coordinator.data.get("anti_freeze")
+        return None if value is None else bool(value)
