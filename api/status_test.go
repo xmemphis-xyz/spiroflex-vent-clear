@@ -145,3 +145,17 @@ func TestHeatingCoolingModeName(t *testing.T) {
 		}
 	}
 }
+
+func TestStatusFanRPMUnmeasured(t *testing.T) {
+	st, err := statusFrom(t, econet.TargetResponse{Component: statusComponent, Parameters: statusParams(map[string]string{"u7394": "[0]", "u7396": "[1250]"})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.SupplyFanRPM != nil || st.ExtractFanRPM == nil || *st.ExtractFanRPM != 1250 {
+		t.Fatalf("unexpected RPM: supply=%v extract=%v", st.SupplyFanRPM, st.ExtractFanRPM)
+	}
+	st, err = statusFrom(t, econet.TargetResponse{Component: statusComponent, Parameters: statusParams(map[string]string{"u7394": "[0]", "u6202": "[0]"})})
+	if err != nil || st.SupplyFanRPM == nil || *st.SupplyFanRPM != 0 {
+		t.Fatalf("stopped fan should report 0 RPM: %v %v", st.SupplyFanRPM, err)
+	}
+}

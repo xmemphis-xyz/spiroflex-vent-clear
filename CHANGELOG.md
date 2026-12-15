@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.12
+
+- Fan RPM is reported only when the controller measures it. Without fan monitoring (tachometer) enabled in the installer menu, the controller reports 0 RPM while the fan runs. The bridge now returns `null` in that case, and the HA RPM sensors show *unavailable* instead of 0 rpm.
+- RPM sensors are disabled by default for new installations.
+- Optional sensors (comfort temperature, filter work days, RPM, service counters) are *unavailable* when the controller does not report them.
+
 ## 0.1.11
 
 - **Stan pracy** now matches the official app. While the exchanger anti-freeze is active (bit 0 of `u78`), it shows **Antyzamarzanie** (`anti_freeze`) instead of the `u7151` value.
