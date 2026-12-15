@@ -285,6 +285,11 @@ func buildVentStatus(parameters map[string][]float64) (VentStatus, error) {
 		return VentStatus{}, err
 	}
 
+	// RPM is measured only with fan monitoring (tachometer) enabled in the
+	// installer menu; otherwise the controller reports 0 while the fan runs.
+	status.SupplyFanRPM = measuredRPM(status.SupplyFanRPM, status.SupplyFanPercent)
+	status.ExtractFanRPM = measuredRPM(status.ExtractFanRPM, status.ExtractFanPercent)
+
 	status.FilterDaysRemaining, err = requiredParameter(parameters, "u7076")
 	if err != nil {
 		return VentStatus{}, err
@@ -338,6 +343,15 @@ func buildVentStatus(parameters map[string][]float64) (VentStatus, error) {
 		status.FireplaceRemaining = &minutes
 	}
 	return status, nil
+}
+
+// measuredRPM returns nil for a 0 RPM reading while the fan is driven, which
+// means the controller does not measure the speed.
+func measuredRPM(rpm *float64, controlPercent float64) *float64 {
+	if rpm != nil && *rpm == 0 && controlPercent > 0 {
+		return nil
+	}
+	return rpm
 }
 
 func optionalParameter(parameters map[string][]float64, name string) *float64 {

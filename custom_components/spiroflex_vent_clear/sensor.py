@@ -32,6 +32,13 @@ ENUM_OPTIONS = {
     "heating_cooling_mode": HEATING_COOLING_OPTIONS,
 }
 
+# Optional values: the entity is unavailable while the bridge reports null.
+OPTIONAL_KEYS = {
+    "supply_fan_rpm", "extract_fan_rpm", "comfort_temperature",
+    "after_exchanger_temperature", "supply_filter_days", "extract_filter_days",
+    "device_work_days", "days_to_service",
+}
+
 SENSORS = (
     SensorEntityDescription(key="boost_1_remaining", name="BOOST 1 - pozostały czas", icon="mdi:timer-outline", native_unit_of_measurement="min"),
     SensorEntityDescription(key="boost_2_remaining", name="BOOST 2 - pozostały czas", icon="mdi:timer-outline", native_unit_of_measurement="min"),
@@ -78,8 +85,8 @@ SENSORS = (
     ),
     SensorEntityDescription(key="supply_filter_days", name="Dni pracy filtra nawiewu", icon="mdi:air-filter", native_unit_of_measurement="d"),
     SensorEntityDescription(key="extract_filter_days", name="Dni pracy filtra wywiewu", icon="mdi:air-filter", native_unit_of_measurement="d"),
-    SensorEntityDescription(key="supply_fan_rpm", name="Obroty wentylatora nawiewu", icon="mdi:fan", native_unit_of_measurement="rpm"),
-    SensorEntityDescription(key="extract_fan_rpm", name="Obroty wentylatora wywiewu", icon="mdi:fan", native_unit_of_measurement="rpm"),
+    SensorEntityDescription(key="supply_fan_rpm", name="Obroty wentylatora nawiewu", icon="mdi:fan", native_unit_of_measurement="rpm", entity_registry_enabled_default=False),
+    SensorEntityDescription(key="extract_fan_rpm", name="Obroty wentylatora wywiewu", icon="mdi:fan", native_unit_of_measurement="rpm", entity_registry_enabled_default=False),
     SensorEntityDescription(key="device_work_days", name="Dni pracy urządzenia", icon="mdi:calendar-clock", native_unit_of_measurement="d", entity_registry_enabled_default=False),
     SensorEntityDescription(key="days_to_service", name="Dni do przeglądu", icon="mdi:wrench-clock", native_unit_of_measurement="d", entity_registry_enabled_default=False),
     SensorEntityDescription(
@@ -179,6 +186,14 @@ class SpiroflexSensor(SpiroflexEntity, SensorEntity):
         super().__init__(coordinator)
         self.entity_description = description
         self._attr_unique_id = f"{DOMAIN}_{description.key}"
+
+    @property
+    def available(self) -> bool:
+        # Values the controller may not provide (e.g. fan RPM without a
+        # tachometer) make the entity unavailable instead of unknown or 0.
+        if self.entity_description.key in OPTIONAL_KEYS:
+            return super().available and self.coordinator.data.get(self.entity_description.key) is not None
+        return super().available
 
     @property
     def native_value(self) -> Any:
