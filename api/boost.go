@@ -70,13 +70,13 @@ func (ws *WebServer) serveBoostChange(w http.ResponseWriter, r *http.Request, on
 	boost, err := strconv.Atoi(chi.URLParam(r, "boost"))
 	if err != nil || (boost != 1 && boost != 2) { writeBoostError(w, errBoostInvalid, http.StatusBadRequest); return }
 	// Covers start/stop and the legacy diagnostic write within this server.
-	if !ws.boostMu.TryLock() {
-		writeBoostError(w, errors.New("another BOOST command is in progress"), http.StatusConflict)
+	ctx, cancel := context.WithTimeout(r.Context(), timedCommandTimeout)
+	defer cancel()
+	if err := lockTimedCommand(ctx, &ws.boostMu); err != nil {
+		writeBoostError(w, errors.New("another BOOST command is still in progress"), http.StatusConflict)
 		return
 	}
 	defer ws.boostMu.Unlock()
-	ctx, cancel := context.WithTimeout(r.Context(), 35*time.Second)
-	defer cancel()
 	session, componentID, err := ws.prepareEconet(ctx)
 	if err != nil { writeBoostError(w, err, http.StatusBadGateway); return }
 	defer session.Disconnect()
