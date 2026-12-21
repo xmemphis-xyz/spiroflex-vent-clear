@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.13
+
+- Fixed the HTTP 409 error *"another BOOST command is in progress"* when a BOOST or Kominek switch was tapped again while the previous command was still running.
+- A second command now waits for the running one, up to 40 s in total, instead of being rejected. It then sees the already-changed state and completes as a verified no-op, so HA shows no error.
+- HACS integration code is unchanged; its version is bumped to 0.1.13 to match the release.
+
 ## 0.1.12
 
 - Fan RPM is reported only when the controller measures it. Without fan monitoring (tachometer) enabled in the installer menu, the controller reports 0 RPM while the fan runs. The bridge now returns `null` in that case, and the HA RPM sensors show *unavailable* instead of 0 rpm.

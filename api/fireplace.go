@@ -18,14 +18,13 @@ func (ws *WebServer) apiVentFireplaceOff(w http.ResponseWriter, r *http.Request)
 }
 
 func (ws *WebServer) serveFireplaceChange(w http.ResponseWriter, r *http.Request, on bool) {
-    if !ws.boostMu.TryLock() {
-        writeBoostError(w, errors.New("another timed mode command is in progress"), http.StatusConflict)
+    ctx, cancel := context.WithTimeout(r.Context(), timedCommandTimeout)
+    defer cancel()
+    if err := lockTimedCommand(ctx, &ws.boostMu); err != nil {
+        writeBoostError(w, errors.New("another timed mode command is still in progress"), http.StatusConflict)
         return
     }
     defer ws.boostMu.Unlock()
-
-    ctx, cancel := context.WithTimeout(r.Context(), 35*time.Second)
-    defer cancel()
     session, componentID, err := ws.prepareEconet(ctx)
     if err != nil {
         writeBoostError(w, err, http.StatusBadGateway)
